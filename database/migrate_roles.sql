@@ -1,5 +1,5 @@
--- Week 1-2 role migration for an existing EventLink database.
--- Run inside the already selected database (Aiven defaultdb, or local eventlink).
+-- Role migration for an existing EventLink database.
+-- Run inside the selected EventLink database.
 -- Safe to re-run on MariaDB 10.4 and MySQL 8. A crash between statements leaves a wider enum. Run the file again.
 -- Order is widen, map attendee->user and organiser->creator, then narrow. The events.organiser_id column is not renamed.
 

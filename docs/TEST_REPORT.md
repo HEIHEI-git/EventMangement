@@ -39,7 +39,6 @@ These screenshots were captured from the running application with demo data:
 
 - [Desktop discovery](previews/discovery.jpg)
 - [Login](previews/login.jpg)
-- [Mobile admission ticket](previews/ticket-mobile.png) — the pictured test token has expired.
 
 ## Reproduce
 

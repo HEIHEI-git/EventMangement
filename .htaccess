@@ -1,7 +1,62 @@
 Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+# ==========================================
+# 1. Protect sensitive files
+# ==========================================
+
 <FilesMatch "^(config(?:\.example)?\.php|composer\.(json|lock)|router\.php|security_test_results\.json|.*\.(sql|md|pem|log|txt))$">
- Require all denied
+    Require all denied
 </FilesMatch>
+
 RewriteEngine On
+
+# ==========================================
+# 2. Block hidden files and directories
+# ==========================================
+
 RewriteRule (^|/)\. - [F,L]
+
 RewriteRule ^(?:storage|uploads|includes|tools|tests|database|migrations|docs|vendor|\.git)(?:/|$) - [F,L]
+
+# Protect sensitive extensionless URLs
+RewriteRule ^(?:config(?:\.example)?|router)(?:\.php)?$ - [F,L,NC]
+
+# ==========================================
+# 3. Hide index.php
+# ==========================================
+
+# Cloudflare HTTPS
+RewriteCond %{HTTP:X-Forwarded-Proto} =https [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+index\.php[?\s] [NC]
+RewriteRule ^index\.php$ https://%{HTTP_HOST}/ [R=302,L]
+
+# Local HTTP
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+index\.php[?\s] [NC]
+RewriteRule ^index\.php$ / [R=302,L]
+
+# ==========================================
+# 4. Hide ALL .php extensions
+# ==========================================
+
+# Cloudflare HTTPS
+RewriteCond %{HTTP:X-Forwarded-Proto} =https [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+[^\s?]+\.php[?\s] [NC]
+RewriteRule ^(.+)\.php$ https://%{HTTP_HOST}/$1 [R=302,L]
+
+# Local HTTP
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+[^\s?]+\.php[?\s] [NC]
+RewriteRule ^(.+)\.php$ /$1 [R=302,L]
+
+# ==========================================
+# 5. Execute PHP without .php
+# ==========================================
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(.+)$ $1.php [L]

@@ -64,8 +64,7 @@ to the real HTTPS URL and session_secure to true. Enable hsts_max_age only
 after checking HTTPS. Local HTTP uses session_secure=false and hsts_max_age=0.
 
 The current run passed **113 HTTP/database security checks**, all **31 PHP
-syntax checks**, and the existing role-access tests. See [TESTING.md](TESTING.md)
-and security_test_results.json. It used PHP 8.3.6 and MariaDB 10.11.14 with
+syntax checks**, and the existing role-access tests. See [TESTING.md](TESTING.md) for the original procedure. It used PHP 8.3.6 and MariaDB 10.11.14 with
 synthetic accounts in an isolated temporary database, without production data.
 
 Browser execution/printing, production HTTPS and database TLS were not exercised.

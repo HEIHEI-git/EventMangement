@@ -40,7 +40,8 @@ jobs:
           sudo service mariadb start
           sudo mariadb -e "CREATE DATABASE eventlink_ci_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER 'ci'@'127.0.0.1' IDENTIFIED BY 'ci-only'; GRANT ALL ON *.* TO 'ci'@'127.0.0.1';"
           mariadb -h127.0.0.1 -uci -pci-only eventlink_ci_test < database.sql
-          php -r '$c=require "config.example.php"; $c["db_name"]="eventlink_ci_test"; $c["db_user"]="ci"; $c["db_pass"]="ci-only"; $c["base_url"]="http://127.0.0.1:8080"; $c["app_key"]=bin2hex(random_bytes(32)); $c["enable_developer_tools"]=true; $c["developer_user_ids"]=[4]; file_put_contents("config.php","<?php return ".var_export($c,true).";");'
+          php -r '$c=require "config.example.php"; $c["db_host"]="127.0.0.1"; $c["db_name"]="eventlink_ci_test"; $c["mail_transport"]="log"; $c["school_email_domains"]=["campus.example.test"]; $c["db_user"]="ci"; $c["db_pass"]="ci-only"; $c["base_url"]="http://127.0.0.1:8080"; $c["app_key"]=bin2hex(random_bytes(32)); $c["enable_developer_tools"]=true; $c["developer_user_ids"]=[4]; file_put_contents("config.php","<?php return ".var_export($c,true).";");'
+          export EVENTLINK_DEMO_PASSWORD="$(php -r 'echo bin2hex(random_bytes(24)), "Aa1!";')"
           php tests/demo_seed_test.php
           php tests/migration.php
           php tests/cover_storage_test.php

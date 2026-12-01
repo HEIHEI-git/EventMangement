@@ -2,6 +2,8 @@
 
 A PHP + MySQL community event platform with a cinematic discovery interface, complete account flows, bookings, creator tools and staff admission scanning.
 
+For a code review, begin with `index.php`, `includes/bootstrap.php` and `database.sql`. The archive contains the application, its schema, and synthetic test fixtures. Keys, deployment settings, messages, and uploaded media are supplied locally.
+
 ## Requirements
 
 - PHP 8.3+ with PDO MySQL, mbstring, GD, fileinfo, and the extensions required by Composer.
@@ -12,7 +14,7 @@ A PHP + MySQL community event platform with a cinematic discovery interface, com
 ## First run
 
 1. Create an empty `eventlink` database and import `database.sql` using phpMyAdmin or the MySQL client. Do not import the fresh schema over an existing installation.
-2. Copy `config.example.php` to the gitignored `config.php`. Set database credentials, the complete `base_url` (including a subdirectory if applicable) and timezone.
+2. Copy `config.example.php` to the gitignored `config.php`. Set `db_host`, `db_name`, `db_user`, `db_pass` and the complete `base_url` (with the subdirectory if used). For local email verification, set `mail_transport` to `log`. Add school domains locally only if needed.
 3. Generate a private application key with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` and paste it into `app_key`. Keep it out of Git and preserve it across deployments.
 4. Run `composer install --no-dev`.
 5. For development, optionally run `php tools/seed_demo.php`. It creates sample events and the accounts listed below. Existing accounts are not overwritten unless `--reset-passwords` is supplied.
@@ -28,33 +30,11 @@ The migration adds missing columns/tables, maps legacy roles, and backfills crea
 
 **Windows / XAMPP and Ubuntu instructions:** [Setup guide](docs/SETUP_JA.md).
 
-For the personal fork's main branch, upstream sync, archived branches and recovery commands, see [repository maintenance](docs/REPOSITORY_MAINTENANCE_JA.md).
-
 ## Development demo accounts
 
-With `app_env=development`, `php tools/seed_demo.php` creates these shared demo logins:
+Run `php tools/seed_demo.php` in development to create nine fictional accounts and nine events. The logins use the domain `fairboard.test`, with names `user`, `creator`, `staff`, `admin` and `admin2` through `admin6`. The seeder generates a separate password for each new account and displays it once in the local terminal.
 
-| Email | Password |
-|---|---|
-| `admin@fairboard.test` | `AdminP@ssw0rd` |
-| `admin2@fairboard.test` | `AdminP@ssw0rd` |
-| `admin3@fairboard.test` | `AdminP@ssw0rd` |
-| `admin4@fairboard.test` | `AdminP@ssw0rd` |
-| `admin5@fairboard.test` | `AdminP@ssw0rd` |
-| `admin6@fairboard.test` | `AdminP@ssw0rd` |
-| `staff@fairboard.test` | `StaffP@ssw0rd` |
-| `creator@fairboard.test` | `CreatorP@ssw0rd` |
-| `user@fairboard.test` | `UserP@ssw0rd` |
-
-To apply these passwords to existing demo accounts after updating the code, run:
-
-```sh
-php tools/seed_demo.php --reset-passwords
-```
-
-This resets only the nine demo accounts, revokes their existing sessions and password-reset links, and preserves their roles, MFA, account settings and existing events. A mismatched demo role stops the operation without changing any accounts. Admin/staff still require authenticator enrollment or their existing MFA. The reset does not reactivate disabled accounts or clear a required password change.
-
-A nonempty `EVENTLINK_DEMO_PASSWORD` overrides all nine passwords with one shared value for either command. Unset it to use the table above. These public credentials are for development demos only; the seeder refuses production mode.
+Ordinary reseeding preserves existing accounts. Use `php tools/seed_demo.php --reset-passwords` for an intentional demo-password reset. This invalidates affected sessions and password-reset links while preserving MFA, roles, account settings and events. For automated tests set `EVENTLINK_DEMO_PASSWORD` locally before seeding and use the same value for the test process. A supplied password is not printed.
 
 ## What works
 
@@ -92,7 +72,7 @@ Creator invoices are HK$80/month for external groups, or waived for approved soc
 
 In `config.php`, set `app_env=development`, `enable_developer_tools=true`, and `developer_user_ids` to explicit existing **admin** IDs. Sign in as one of those admins and select `SQL DEV`. Confirm the password to unlock for ten minutes. Production mode always disables this page.
 
-Only a literal table/column allowlist can be browsed. There is no arbitrary SQL execution, credential display, export, or database write control. Names, emails, password hashes, token values/hashes, IP hashes, notification bodies and receipt references are excluded from previews. Column metadata remains visible so a developer can inspect the schema.
+Only a literal table/column allowlist can be browsed. There is no arbitrary SQL execution, credential display, export, or database write control. Authorized developer admins can see names, emails and business records. Password hashes, MFA secrets, token values and hashes, IP hashes and private payment references are hidden. Column metadata remains visible so a developer can inspect the schema.
 
 ## Deployment and security
 
@@ -106,7 +86,7 @@ The original unauthenticated third-party AI image demo has been replaced with an
 
 GitHub Actions runs the security, demo-seeding, migration, cover-storage and HTTP regression suites on pushes to `main`, pull requests targeting `main`, and manual dispatch. An open PR provides CI for a working branch; branch pushes do not also start a duplicate run. Browser scripts receive syntax checks in CI; the Playwright browser suite below must be run separately.
 
-The earlier `SECURITY_RELEASE.md`, `TESTING.md`, `security_test_results.json` and legacy test scripts are retained as historical records. Use the current suites below and [release test report](docs/TEST_REPORT.md).
+The earlier `SECURITY_RELEASE.md`, `TESTING.md` and legacy test scripts are retained as historical records. Use the current suites below and [release test report](docs/TEST_REPORT.md).
 
 ```sh
 composer test
@@ -116,7 +96,7 @@ EVENTLINK_TEST_ALLOW_MUTATION=1 python3 tests/mfa_toggle_integration.py
 node tests/browser.cjs
 ```
 
-`EVENTLINK_TEST_ALLOW_MUTATION=1 php tests/demo_seed_test.php` checks default passwords, repeat seeding, explicit resets, account/MFA preservation, rollback and the shared override. Run it only against an empty, freshly imported `_test` database; it leaves the four default demo accounts ready for the HTTP tests.
+`EVENTLINK_TEST_ALLOW_MUTATION=1 php tests/demo_seed_test.php` checks per-account password generation, repeat seeding, explicit resets, account/MFA preservation, rollback and the shared override. Run it only against an empty, freshly imported `_test` database; set `EVENTLINK_DEMO_PASSWORD` for this command and the subsequent HTTP tests. Configure `mail_transport=log` and the synthetic school domain `campus.example.test` in the test config.
 
 Integration/migration tests refuse a non-development database or a database name not ending in `_test`. Create a dedicated test database, seed it, and run a local server first. The HTTP suite needs Python `requests` and `Pillow`; the browser suite needs Playwright and Chromium. Use `EVENTLINK_TEST_URL`, `EVENTLINK_DEMO_PASSWORD`, and optionally `CHROMIUM_EXECUTABLE`. On Linux use `PHP_CLI_SERVER_WORKERS=4` for genuine parallel HTTP checks. Never run these mutation tests against real user data. Test artefacts go to gitignored `test-results/`.
 

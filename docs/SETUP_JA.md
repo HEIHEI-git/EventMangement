@@ -56,10 +56,9 @@ php -v
 cp config.example.php config.php
 php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
 composer install --no-dev
-php -S 127.0.0.1:8080 router.php
 ```
 
-上で生成した鍵を `app_key` に設定してからブラウザで開きます。開発サーバーはローカル向けです。
+生成した鍵を `app_key` に、ローカルDBの接続先と認証情報を `db_host`・`db_name`・`db_user`・`db_pass` に設定してください。開発サーバーの `base_url` は `http://127.0.0.1:8080` です。開発中にメール確認を試す場合は `mail_transport` を `log` にします。設定を保存してから `php -S 127.0.0.1:8080 router.php` で起動します。
 
 ## 既存DBの更新
 
@@ -83,29 +82,9 @@ php tools/migrate.php /private/path/migration-config.php
 php tools/seed_demo.php
 ```
 
-次のアカウントとイベントを作成します。通常の実行では、既存アカウントのパスワードは変更しません。
+架空の9アカウントと9イベントを作成します。ログイン名は `user`、`creator`、`staff`、`admin`、`admin2` ～ `admin6` で、ドメインは `fairboard.test` です。初回はアカウント別のランダムパスワードをローカル端末に一度表示します。
 
-| メールアドレス | パスワード |
-|---|---|
-| `admin@fairboard.test` | `AdminP@ssw0rd` |
-| `admin2@fairboard.test` | `AdminP@ssw0rd` |
-| `admin3@fairboard.test` | `AdminP@ssw0rd` |
-| `admin4@fairboard.test` | `AdminP@ssw0rd` |
-| `admin5@fairboard.test` | `AdminP@ssw0rd` |
-| `admin6@fairboard.test` | `AdminP@ssw0rd` |
-| `staff@fairboard.test` | `StaffP@ssw0rd` |
-| `creator@fairboard.test` | `CreatorP@ssw0rd` |
-| `user@fairboard.test` | `UserP@ssw0rd` |
-
-コード更新後、既存の9つのデモアカウントにも上記のパスワードを設定する場合:
-
-```bash
-php tools/seed_demo.php --reset-passwords
-```
-
-対象の既存セッションとパスワード再設定リンクは失効します。MFA、権限、アカウント設定、既存イベントは保持します。メールアドレスと権限が対応しない場合は、アカウントの変更をすべて取り消して停止します。無効化されたアカウントの再有効化や、初回パスワード変更要求の解除は行いません。admin / staff の MFA 登録・確認は引き続き必要です。
-
-`EVENTLINK_DEMO_PASSWORD` に空でない値を設定している場合は、9アカウントすべてでその値を使用します。表の値を使う場合は、この環境変数を解除してください。公開されたデモ用の認証情報なので、開発環境だけで利用してください。
+既存デモのパスワードを再発行するときだけ `php tools/seed_demo.php --reset-passwords` を実行します。通常の再実行では既存アカウントの設定とイベントを保持します。自動テストでは `EVENTLINK_DEMO_PASSWORD` にローカルで用意した値を設定し、デモ作成とテストの両方で同じ値を使います。
 
 ## テスト中にMFAを一時停止する
 
@@ -129,10 +108,10 @@ php tools/seed_demo.php --reset-passwords
 ```php
 'app_env' => 'development',
 'enable_developer_tools' => true,
-'developer_user_ids' => [4], // 実際に許可する admin の user_id に変更
+'developer_user_ids' => [], // 利用する場合は手元で許可する管理者の ID を指定
 ```
 
-対象の管理者でログインすると `SQL DEV` が表示されます。パスワードの再確認後、10分間テーブル構造・件数・行の一覧を確認できます。パスワード、メールアドレス、トークンなどの機密値は行に表示しません。本番モードではこの機能は無効になります。
+対象の管理者でログインすると `SQL DEV` が表示されます。パスワードの再確認後、10分間テーブル構造・件数・行の一覧を確認できます。許可した開発管理者は氏名・メールアドレス・業務記録を閲覧できます。パスワードハッシュ・MFA秘密鍵・トークン値は非表示です。本番モードではこの機能は無効になります。
 
 ## QRチケットと受付
 

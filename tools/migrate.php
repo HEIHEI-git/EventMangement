@@ -16,7 +16,7 @@ $column=function(string $table,string $column,string $definition)use($pdo):void 
     $q=$pdo->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?');$q->execute([$table,$column]);
     if (!$q->fetchColumn()) $pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
 };
-$pdo->exec(file_get_contents(__DIR__.'/../database/migrate_week12.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/migrate_roles.sql'));
 foreach(['is_school_email'=>'TINYINT(1) NOT NULL DEFAULT 0','school_email_verified'=>'TINYINT(1) NOT NULL DEFAULT 0','verified_at'=>'DATETIME NULL','verified_by'=>'INT UNSIGNED NULL','email_verified_at'=>'DATETIME NULL','is_active'=>'TINYINT(1) NOT NULL DEFAULT 1','auth_version'=>'INT UNSIGNED NOT NULL DEFAULT 1']as $name=>$def)$column('users',$name,$def);
 foreach(['category'=>"VARCHAR(32) NOT NULL DEFAULT 'Community'",'artwork'=>"VARCHAR(32) NOT NULL DEFAULT 'city'",'image_path'=>'VARCHAR(80) NULL']as $name=>$def)$column('events',$name,$def);
 $column('events','original_capacity','INT UNSIGNED NOT NULL DEFAULT 0');

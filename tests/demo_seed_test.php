@@ -9,23 +9,27 @@ $pdo=new PDO('mysql:host='.$config['db_host'].';port='.$config['db_port'].';dbna
 if((int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn()||(int)$pdo->query('SELECT COUNT(*) FROM events')->fetchColumn()){
  fwrite(STDERR,"Refusing a nonempty test database; import the fresh schema first.\n");exit(1);
 }
-$passwords=['user'=>'UserP@ssw0rd','creator'=>'CreatorP@ssw0rd','staff'=>'StaffP@ssw0rd','admin'=>'AdminP@ssw0rd'];
-foreach(range(2,6) as $i)$passwords['admin'.$i]='AdminP@ssw0rd';
+$logins=['user','creator','staff','admin','admin2','admin3','admin4','admin5','admin6'];
+
 $check=function(bool $ok,string $label):void{if(!$ok)throw new RuntimeException($label);echo "PASS: $label\n";};
-$seed=function(array $args=[],?string $override=null,bool $success=true):void{
+$seed=function(array $args=[],?string $override=null,bool $success=true):array{
  $env=getenv();unset($env['EVENTLINK_DEMO_PASSWORD']);if($override!==null)$env['EVENTLINK_DEMO_PASSWORD']=$override;
  $process=proc_open([PHP_BINARY,__DIR__.'/../tools/seed_demo.php',...$args],[1=>['pipe','w'],2=>['pipe','w']],$pipes,null,$env);
  if(!is_resource($process))throw new RuntimeException('Cannot start demo seeder');
  $out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
- if((proc_close($process)===0)!==$success)throw new RuntimeException($out.$err);
+ if((proc_close($process)===0)!==$success)throw new RuntimeException('Unexpected demo seeder exit status: '.$err);
+ if($override!==null && str_contains($out,$override))throw new RuntimeException('Seeder printed the supplied password');
+ preg_match_all('/^(\S+@fairboard\.test) (?:created|password reset); password: (\S+)$/m',$out,$matches);
+ return array_combine($matches[1],$matches[2]);
 };
 $users=fn()=>$pdo->query('SELECT * FROM users ORDER BY user_id')->fetchAll();
 $events=fn()=>$pdo->query('SELECT * FROM events ORDER BY event_id')->fetchAll();
-$seed();$initialUsers=$users();$initialEvents=$events();
+$generated=$seed();$initialUsers=$users();$initialEvents=$events();
 $check(count($initialUsers)===9&&count($initialEvents)===9,'fresh seed creates nine accounts and nine events');
+$check(count(array_unique($generated))===9,'each new demo account gets a distinct local password');
 foreach($initialUsers as $i=>$row){
- $login=array_keys($passwords)[$i];$role=$i>=3?'admin':$login;
- $check($row['email']==="$login@fairboard.test"&&$row['role']===$role&&password_verify($passwords[$role],$row['password_hash']),"$role uses its documented password and retains its role");
+ $login=$logins[$i];$role=$i>=3?'admin':$login;
+ $check($row['email']==="$login@fairboard.test"&&$row['role']===$role&&password_verify($generated[$row['email']],$row['password_hash']),"$role uses its generated password and retains its role");
 }
 $check((int)$initialUsers[3]['user_id']===4,'fresh admin ID remains compatible with the CI developer allowlist');
 $seed(['--reset-password'],null,false);
@@ -45,9 +49,9 @@ $pdo->prepare("INSERT INTO account_tokens(user_id,purpose,token_hash,expires_at)
 $before=$users();$mfa=$pdo->query('SELECT * FROM user_mfa')->fetchAll();
 $seed();
 $check($users()===$before,'ordinary reseeding preserves changed passwords and account settings');
-$seed(['--reset-passwords']);$after=$users();
+$reset=$seed(['--reset-passwords']);$after=$users();
 foreach(array_slice($after,0,9) as $i=>$row){
- $check(password_verify($passwords[$row['role']],$row['password_hash'])&&(int)$row['auth_version']===(int)$before[$i]['auth_version']+1,$row['role'].' password reset invalidates existing sessions');
+ $check($reset[$row['email']]!==$generated[$row['email']]&&password_verify($reset[$row['email']],$row['password_hash'])&&(int)$row['auth_version']===(int)$before[$i]['auth_version']+1,$row['role'].' password reset invalidates existing sessions');
  unset($row['password_hash'],$row['auth_version']);$old=$before[$i];unset($old['password_hash'],$old['auth_version']);
  $check($row===$old,$row['role'].' reset preserves account settings');
 }
@@ -60,13 +64,15 @@ $pdo->exec("UPDATE users SET role='user' WHERE email='admin@fairboard.test'");$b
 $seed(['--reset-passwords'],null,false);
 $check($users()===$beforeMismatch,'role mismatch rolls back all demo password changes without promoting accounts');
 $pdo->exec("UPDATE users SET role='admin' WHERE email='admin@fairboard.test'");
-$seed(['--reset-passwords'],'Compatibility!2026');
-foreach(array_slice($users(),0,9) as $row)$check(password_verify('Compatibility!2026',$row['password_hash']),$row['role'].' accepts the shared environment override');
+$override='Aa1!'.bin2hex(random_bytes(16));
+$seed(['--reset-passwords'],$override);
+foreach(array_slice($users(),0,9) as $row)$check(password_verify($override,$row['password_hash']),$row['role'].' accepts the shared environment override');
 
 // Leave the documented demo ready for the subsequent HTTP regressions.
 $pdo->prepare('DELETE FROM users WHERE user_id=?')->execute([$otherId]);
 $pdo->exec('DELETE FROM user_mfa WHERE user_id=4');
 $restore=$pdo->prepare('UPDATE users SET name=?,is_active=?,deleted_at=?,must_change_password=? WHERE user_id=?');
 foreach($initialUsers as $row)$restore->execute([$row['name'],$row['is_active'],$row['deleted_at'],$row['must_change_password'],$row['user_id']]);
-$seed(['--reset-passwords']);
-foreach($users() as $row)$check(password_verify($passwords[$row['role']],$row['password_hash']),$row['role'].' is ready for default-password HTTP tests');
+$suitePassword=getenv('EVENTLINK_DEMO_PASSWORD') ?: $override;
+$seed(['--reset-passwords'],$suitePassword);
+foreach($users() as $row)$check(password_verify($suitePassword,$row['password_hash']),$row['role'].' is ready for HTTP tests using the supplied password');

@@ -1,6 +1,6 @@
 # Security/account release verification — 30 October 2026
 
-Base: `dc3d0b616fc292f4f39f52d559bb525cb133a405` (`HEIHEI-git/EventMangement/main`). Tests used synthetic accounts in a dedicated `eventlink_defense_test` database. No production database or external infrastructure was modified.
+Base: `dc3d0b616fc292f4f39f52d559bb525cb133a405` (`main`). Tests used synthetic accounts in a dedicated `eventlink_defense_test` database. No production database or external infrastructure was modified.
 
 | Check | Result |
 |---|---|
@@ -39,7 +39,8 @@ composer install --no-interaction --no-plugins
 composer test
 php tests/migration.php
 php tests/cover_storage_test.php
-EVENTLINK_DEMO_PASSWORD='FairboardDemoP@ssw0rd' php tools/seed_demo.php
+export EVENTLINK_DEMO_PASSWORD="$(php -r 'echo bin2hex(random_bytes(24)), "Aa1!";')"
+php tools/seed_demo.php
 PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 router.php
 # In a separate terminal, with requests and Pillow installed:
 EVENTLINK_TEST_ALLOW_MUTATION=1 python3 tests/defense_integration.py

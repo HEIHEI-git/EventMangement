@@ -121,7 +121,7 @@
 - Modify: `event_form.php`
 - Modify: `database.sql`
 - Modify: `database/migrate_redesign.sql`
-- Modify: `database/seed_week3.sql`
+- Modify: `tools/seed_demo.php`
 - Create: `uploads/.gitignore`
 
 **Interfaces:**

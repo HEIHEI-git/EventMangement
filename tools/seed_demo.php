@@ -7,37 +7,39 @@ date_default_timezone_set($config['timezone']??'Asia/Hong_Kong');
 $options=[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION];if(!empty($config['db_ssl_ca'])){$options[PDO::MYSQL_ATTR_SSL_CA]=$config['db_ssl_ca'];$options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT]=true;}
 $pdo=new PDO('mysql:host='.$config['db_host'].';port='.($config['db_port']?:3306).';dbname='.$config['db_name'].';charset=utf8mb4',$config['db_user'],$config['db_pass'],$options);
 $sharedPassword=getenv('EVENTLINK_DEMO_PASSWORD')?:null;
-// Keep this order so fresh development databases retain the existing demo IDs.
 $accounts=[
- 'user'=>['Alex Guest','UserP@ssw0rd'],
- 'creator'=>['North Campus Collective','CreatorP@ssw0rd'],
- 'staff'=>['Jordan Staff','StaffP@ssw0rd'],
- 'admin'=>['Fairboard Admin','AdminP@ssw0rd'],
- 'admin2'=>['Fairboard Admin 2','AdminP@ssw0rd'],
- 'admin3'=>['Fairboard Admin 3','AdminP@ssw0rd'],
- 'admin4'=>['Fairboard Admin 4','AdminP@ssw0rd'],
- 'admin5'=>['Fairboard Admin 5','AdminP@ssw0rd'],
- 'admin6'=>['Fairboard Admin 6','AdminP@ssw0rd'],
-
+ 'user'=>'Alex Guest',
+ 'creator'=>'North Campus Collective',
+ 'staff'=>'Jordan Staff',
+ 'admin'=>'Fairboard Admin',
+ 'admin2'=>'Fairboard Admin 2',
+ 'admin3'=>'Fairboard Admin 3',
+ 'admin4'=>'Fairboard Admin 4',
+ 'admin5'=>'Fairboard Admin 5',
+ 'admin6'=>'Fairboard Admin 6',
 ];
 $messages=[];
 $pdo->beginTransaction();
 try{
- foreach($accounts as $login=>[$name,$defaultPassword]){
+ foreach($accounts as $login=>$name){
   $role=in_array($login,['admin','admin2','admin3','admin4','admin5','admin6'],true)?'admin':$login;
   $email=$login.'@fairboard.test';
   $q=$pdo->prepare('SELECT user_id,role FROM users WHERE email=? FOR UPDATE');$q->execute([$email]);$existing=$q->fetch(PDO::FETCH_ASSOC);
   if($existing&&$existing['role']!==$role)throw new RuntimeException("Demo role mismatch for $email; no demo accounts were changed.");
   if($existing&&!$resetPasswords){$messages[]="$email already exists; unchanged";continue;}
-  $password=$sharedPassword??$defaultPassword;$hash=password_hash($password,PASSWORD_BCRYPT,['cost'=>12]);
+  $password=$sharedPassword ?? ('Aa1!' . bin2hex(random_bytes(16)));
+  $hash=password_hash($password,PASSWORD_BCRYPT,['cost'=>12]);
   if($existing){
    $pdo->prepare('UPDATE users SET password_hash=?,auth_version=auth_version+1 WHERE user_id=?')->execute([$hash,$existing['user_id']]);
    $pdo->prepare("DELETE FROM account_tokens WHERE user_id=? AND purpose='reset'")->execute([$existing['user_id']]);
-   $messages[]="$email password reset; password: $password";
+   $action='password reset';
   }else{
    $pdo->prepare('INSERT INTO users(name,email,password_hash,role,email_verified_at) VALUES(?,?,?,?,NOW())')->execute([$name,$email,$hash,$role]);
-   $messages[]="$email created; password: $password";
+   $action='created';
   }
+  $messages[]=$sharedPassword === null
+      ? "$email $action; password: $password"
+      : "$email $action";
  }
  $pdo->commit();
 }catch(Throwable $e){

@@ -28,7 +28,7 @@ php tools/migrate.php
 
 The migration adds missing columns/tables, maps legacy roles, and backfills creator plans without deleting existing users, events or bookings. It is safe to repeat. An optional first argument supplies a configuration file outside the web root for a separate migration account. Use a database account with schema privileges for migration; the runtime account only needs SELECT/INSERT/UPDATE/DELETE.
 
-**Windows / XAMPP and Ubuntu instructions:** [Setup guide](docs/SETUP_JA.md).
+With XAMPP, place the project under `htdocs/EventLink` and start Apache and MySQL. For Ubuntu deployment, see the [Apache configuration](docs/apache-hardening.conf) and [PHP settings](docs/php-hardening.ini).
 
 ## Development demo accounts
 
@@ -104,8 +104,8 @@ Integration/migration tests refuse a non-development database or a database name
 
 ## Security and account update (2026-10-30)
 
-See [39-threat coverage and Ubuntu rollout](docs/DEFENSE_39_JA.md) and [verification results](docs/DEFENSE_TEST_REPORT.md) before upgrading. Run the additive migration before serving requests. Admin/staff require authenticator enrollment; attendees and creators verify their email before booking or creating events. Admins directly create staff login email IDs and receive a temporary password once. Staff replace it on first sign-in and enroll MFA; a mailbox is not required. Admin password reissue invalidates sessions while retaining existing MFA. The developer table viewer displays business records but hides authentication secrets and remains development-only.
+See the [verification results](docs/DEFENSE_TEST_REPORT.md) before upgrading. Run the additive migration before serving requests. Admin/staff require authenticator enrollment; attendees and creators verify their email before booking or creating events. Admins directly create staff login email IDs and receive a temporary password once. Staff replace it on first sign-in and enroll MFA; a mailbox is not required. Admin password reissue invalidates sessions while retaining existing MFA. The developer table viewer displays business records but hides authentication secrets and remains development-only.
 
-Form-check failures now explain possible causes and offer a safe return to a fresh form. See [form recovery design and troubleshooting](docs/FORM_RECOVERY_JA.md).
+Form-check failures now explain possible causes and offer a safe return to a fresh form.
 
-For temporary development testing, set `'mfa_enabled' => false` alongside `'app_env' => 'development'` in `config.php`, then sign in again. This pauses MFA challenges and mandatory enrollment while preserving enrolled authenticators and recovery codes. Set it back to `true` to restore MFA. The default is `true`; production and other environments always enforce MFA. See [MFA pause/resume instructions](docs/SETUP_JA.md#テスト中にmfaを一時停止する).
+For temporary development testing, set `'mfa_enabled' => false` alongside `'app_env' => 'development'` in `config.php`, then sign in again. This pauses MFA challenges and mandatory enrollment while preserving enrolled authenticators and recovery codes. Set it back to `true` to restore MFA. The default is `true`; production and other environments always enforce MFA.
